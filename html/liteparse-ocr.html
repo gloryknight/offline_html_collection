@@ -422,9 +422,45 @@ async function makeBaseURLs(f, dpi){
   }
 }
 
+// ---------- preview before extraction ----------
+async function showPreview(){
+  const f=activeFile; if(!f) return;
+  vbar.style.display="flex"; textpanel.style.display="flex";
+  pageSel.innerHTML='<option value="0">Page 1</option>'; pageSel.value="0";
+  pPrev.disabled=true; pNext.disabled=true;
+  let url=null, w=0, h=0;
+  try{
+    if(f.kind==="pdf"){
+      const lib=await ensurePdfjs();
+      const loadingTask=lib.getDocument({data:f.bytes});
+      const pdf=await loadingTask.promise;
+      const pg=await pdf.getPage(1);
+      const vp=pg.getViewport({scale:1.5});
+      const c=document.createElement("canvas"); c.width=Math.ceil(vp.width); c.height=Math.ceil(vp.height);
+      await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
+      url=c.toDataURL("image/png"); w=vp.width; h=vp.height;
+      await loadingTask.destroy();
+    } else {
+      url=URL.createObjectURL(f.file);
+      const im=await loadImg(url);
+      w=im.naturalWidth; h=im.naturalHeight;
+    }
+    baseImg=await loadImg(url); baseW=baseImg.naturalWidth; baseH=baseImg.naturalHeight;
+    pageW=w; pageH=h; curItems=[];
+  }catch(e){ console.warn("preview failed",e); baseImg=null; pageW=0; pageH=0; }
+  if(pageW){
+    V.fit=Math.min(cwrap.clientWidth/pageW, cwrap.clientHeight/pageH)*0.96;
+    V.zoom=V.fit; V.panX=0; V.panY=0;
+    updateZoomLabel();
+  }
+  buildTextList(); updateStats(); redraw();
+  setStatus("Image loaded — run extraction to detect text.","");
+}
+
 // ---------- load active into viewer ----------
 async function loadActive(){
-  const f=activeFile; if(!f||!f.result) return;
+  const f=activeFile; if(!f) return;
+  if(!f.result){ await showPreview(); return; }
   const dpi=parseInt($("#dpi").value||"150",10);
   vbar.style.display="flex"; textpanel.style.display="flex";
   const pages=f.result.pages||[];
@@ -479,7 +515,7 @@ function redraw(){
   ctx.clearRect(0,0,W,H);
   if(!pageW) return;
   const s=V.zoom*dpr;
-  ctx.translate(W/2+V.panX*dpr, H/2+V.panY*dpr);
+  ctx.translate(W/2 - pageW*s/2 + V.panX*dpr, H/2 - pageH*s/2 + V.panY*dpr);
   ctx.scale(s,s);
   // logical space = pageW x pageH
   if(baseImg){
@@ -529,8 +565,8 @@ function logicalFromEvent(e){
   const r=cv.getBoundingClientRect();
   const px=(e.clientX-r.left)*dpr, py=(e.clientY-r.top)*dpr;
   const s=V.zoom*dpr;
-  const lx=(px - (cv.width/2 + V.panX*dpr))/s;
-  const ly=(py - (cv.height/2 + V.panY*dpr))/s;
+  const lx=(px - (cv.width/2 - pageW*s/2 + V.panX*dpr))/s;
+  const ly=(py - (cv.height/2 - pageH*s/2 + V.panY*dpr))/s;
   return {lx,ly};
 }
 function hitItem(lx,ly){
