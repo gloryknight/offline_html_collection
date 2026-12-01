@@ -296,7 +296,13 @@ async function fetchModelBytes(file){
 }
 
 async function ensureOcria(){ if(ocria)return ocria;
-  setStatus('<span class="spinner"></span>Loading OCRia-nano-1 models…');
+  let allCached=false;
+  try{
+    const cache=await caches.open(OCRIA_CACHE);
+    const hits=await Promise.all(OCRIA_FILES.map(f=>cache.match(OCRIA_BASE+f)));
+    allCached=hits.every(h=>h);
+  }catch(e){}
+  if(!allCached) setStatus('<span class="spinner"></span>Downloading OCRia-nano-1 models…');
   try{
     const [det, detMeta, router, recOnnx, recChar]=await Promise.all(OCRIA_FILES.map(fetchModelBytes));
     ocria=OcriaNano.load({ det, detMeta, router, recLatin:{ onnx:recOnnx, charset:recChar } });
@@ -326,7 +332,6 @@ runBtn.addEventListener("click", async ()=>{
     const cfg=buildConfig();
     let parser;
     if(cfg.ocrEnabled && $("#ocria").checked){
-      setStatus('<span class="spinner"></span>Preparing OCRia-nano-1…');
       const o=await ensureOcria();
       parser=LiteParse.withOcriaNano(cfg,o);
     } else parser=new LiteParse(cfg);
