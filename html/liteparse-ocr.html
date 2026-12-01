@@ -385,7 +385,7 @@ runBtn.addEventListener("click", async ()=>{
       const f=files[i];
       setStatus(`<span class="spinner"></span>Processing ${i+1}/${total}: <b>${f.name}</b>`);
       setBar(i/total);
-      f.result=await parser.parse(f.bytes);
+      f.result=await parser.parse(f.bytes.slice());
       done++; setBar(done/total);
     }
     setBar(null);
@@ -405,7 +405,7 @@ async function makeBaseURLs(f, dpi){
   const pages=f.result.pages||[];
   if(f.kind==="pdf"){
     const lib=await ensurePdfjs();
-    const loadingTask=lib.getDocument({data:f.bytes});
+    const loadingTask=lib.getDocument({data:f.bytes.slice()});
     const pdf=await loadingTask.promise;
     const urls=[];
     for(let i=0;i<pages.length;i++){
@@ -432,7 +432,7 @@ async function showPreview(){
   try{
     if(f.kind==="pdf"){
       const lib=await ensurePdfjs();
-      const loadingTask=lib.getDocument({data:f.bytes});
+      const loadingTask=lib.getDocument({data:f.bytes.slice()});
       const pdf=await loadingTask.promise;
       const pg=await pdf.getPage(1);
       const vp=pg.getViewport({scale:1.5});
