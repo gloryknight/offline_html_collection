@@ -189,8 +189,43 @@
 </div>
 
 <script type="module">
-import init, { LiteParse, OcriaNano } from
-  "https://cdn.jsdelivr.net/npm/@llamaindex/liteparse-wasm@2.21.5/pkg/liteparse_wasm.min.js";
+// Heavy assets are cached in the Cache Storage API so the tool works fully offline
+// after the first visit. They are fetched from the CDN once and reused from cache.
+const LP_JS_URL="https://cdn.jsdelivr.net/npm/@llamaindex/liteparse-wasm@2.21.5/pkg/liteparse_wasm.min.js";
+const LP_WASM_URL="https://cdn.jsdelivr.net/npm/@llamaindex/liteparse-wasm@2.21.5/pkg/liteparse_wasm_bg.wasm";
+const PDFJS_URL="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs";
+const PDFJS_WORKER_URL="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs";
+const ASSET_CACHE="liteparse-assets-v1";
+
+async function cachedFetch(url){
+  try{
+    const cache=await caches.open(ASSET_CACHE);
+    const hit=await cache.match(url);
+    if(hit) return hit;
+  }catch(e){}
+  const res=await fetch(url);
+  if(!res.ok) throw new Error("HTTP "+res.status+" for "+url);
+  const buf=await res.arrayBuffer();
+  try{ const cache=await caches.open(ASSET_CACHE); await cache.put(url,new Response(buf.slice(0),{headers:{"Content-Type":res.headers.get("Content-Type")||"application/octet-stream"}})); }catch(e){}
+  return new Response(buf,{headers:{"Content-Type":res.headers.get("Content-Type")||"application/octet-stream"}});
+}
+async function cachedText(url){ return await (await cachedFetch(url)).text(); }
+async function cachedBlobUrl(url,type){
+  const res=await cachedFetch(url);
+  const blob=await res.blob();
+  return URL.createObjectURL(new Blob([blob],{type}));
+}
+
+let LiteParse, OcriaNano, wasmInit;
+async function loadEngine(){
+  const jsText=await cachedText(LP_JS_URL);
+  const jsUrl=URL.createObjectURL(new Blob([jsText],{type:"text/javascript"}));
+  const mod=await import(jsUrl);
+  wasmInit=mod.default; LiteParse=mod.LiteParse; OcriaNano=mod.OcriaNano;
+  // wasm binary: pass a Response to init so it doesn't fetch relative to the blob URL
+  const wasmRes=await cachedFetch(LP_WASM_URL);
+  return { wasmRes };
+}
 
 const $ = s => document.querySelector(s);
 const drop=$("#drop"), fileInput=$("#file"), filesBox=$("#files"),
@@ -273,9 +308,17 @@ document.addEventListener("paste",e=>{
 clearBtn.addEventListener("click",()=>{ files=[]; activeFile=null; renderFiles(); resetViewer(); setStatus("Cleared."); });
 
 // ---------- init ----------
+let enginePromise=null;
 async function ensureWasm(){ if(wasmReady)return; wasmLoading=true;
-  setStatus('<span class="spinner"></span>Loading WASM engine (~22 MB)…');
-  try{ await init(); wasmReady=true; } finally{ wasmLoading=false; } }
+  let cached=false;
+  try{ const cache=await caches.open(ASSET_CACHE); cached=!!(await cache.match(LP_JS_URL)) && !!(await cache.match(LP_WASM_URL)); }catch(e){}
+  if(!cached) setStatus('<span class="spinner"></span>Downloading WASM engine (~22 MB)…');
+  try{
+    if(!enginePromise) enginePromise=loadEngine();
+    const { wasmRes }=await enginePromise;
+    await wasmInit({ module_or_path: wasmRes });
+    wasmReady=true;
+  } finally{ wasmLoading=false; } }
 const OCRIA_BASE="https://huggingface.co/llamaindex/OCRia-nano-1/resolve/main/";
 const OCRIA_FILES=["det.onnx","det.meta.json","router.onnx","rec_latin.onnx","rec_latin.charset.json"];
 const OCRIA_CACHE="liteparse-ocria-v1";
@@ -312,8 +355,9 @@ async function ensureOcria(){ if(ocria)return ocria;
   }
   return ocria; }
 async function ensurePdfjs(){ if(pdfjs)return pdfjs;
-  pdfjs=await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs");
-  pdfjs.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs";
+  const jsUrl=await cachedBlobUrl(PDFJS_URL,"text/javascript");
+  pdfjs=await import(jsUrl);
+  pdfjs.GlobalWorkerOptions.workerSrc=await cachedBlobUrl(PDFJS_WORKER_URL,"text/javascript");
   return pdfjs; }
 
 function buildConfig(){
@@ -361,7 +405,8 @@ async function makeBaseURLs(f, dpi){
   const pages=f.result.pages||[];
   if(f.kind==="pdf"){
     const lib=await ensurePdfjs();
-    const pdf=await lib.getDocument({data:f.bytes}).promise;
+    const loadingTask=lib.getDocument({data:f.bytes});
+    const pdf=await loadingTask.promise;
     const urls=[];
     for(let i=0;i<pages.length;i++){
       const pg=await pdf.getPage(i+1);
@@ -370,7 +415,7 @@ async function makeBaseURLs(f, dpi){
       await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
       urls.push(c.toDataURL("image/png"));
     }
-    await pdf.destroy();
+    await loadingTask.destroy();
     return urls;
   } else {
     return [URL.createObjectURL(f.file)];
