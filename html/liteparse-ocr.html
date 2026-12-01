@@ -114,7 +114,7 @@
     <div class="card">
       <h2>Files</h2>
       <div class="drop" id="drop">
-        <div><b>Click</b> or drag &amp; drop</div>
+        <div><b>Click</b>, drag &amp; drop, or press <b>Ctrl+V</b></div>
         <div style="margin-top:5px;font-size:11.5px">PDF, PNG, JPEG, TIFF, WebP, BMP, GIF, SVG</div>
         <input type="file" id="file" multiple accept=".pdf,image/*" hidden>
       </div>
@@ -253,6 +253,23 @@ fileInput.addEventListener("change",e=>{ addFiles([...e.target.files]); fileInpu
 ["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
 ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
 drop.addEventListener("drop",e=>{ if(e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
+document.addEventListener("paste",e=>{
+  const items=[...(e.clipboardData?.items||[])];
+  const imgs=[];
+  for(const it of items){
+    if(it.kind==="file"){ const f=it.getAsFile(); if(f) imgs.push(f); }
+  }
+  // fallback: some browsers expose files directly
+  if(!imgs.length && e.clipboardData?.files?.length) imgs.push(...e.clipboardData.files);
+  if(!imgs.length) return;
+  e.preventDefault();
+  const named=imgs.map((f,i)=>{
+    if(f.name && f.name!=="image.png") return f;
+    const ext=(f.type.split("/")[1]||"png").replace("jpeg","jpg");
+    return new File([f], `pasted-${Date.now()}-${i}.${ext}`, {type:f.type||"image/png"});
+  });
+  addFiles(named);
+});
 clearBtn.addEventListener("click",()=>{ files=[]; activeFile=null; renderFiles(); resetViewer(); setStatus("Cleared."); });
 
 // ---------- init ----------
