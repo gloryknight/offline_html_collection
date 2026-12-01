@@ -129,7 +129,7 @@
       <h2>Options</h2>
       <label class="toggle"><input type="checkbox" id="ocr" checked><span>Enable OCR</span></label>
       <label class="toggle"><input type="checkbox" id="ocria" checked><span>Built-in OCRia-nano-1</span></label>
-      <div class="hint" id="ocriaHint">Downloads ~1.5 MB of models on first use, then reuses them.</div>
+      <div class="hint" id="ocriaHint">Downloads ~1.5 MB of models on first use, then reuses them from the browser cache.</div>
       <div class="grid2">
         <div><label>Output</label>
           <select id="fmt"><option value="text">Text</option><option value="markdown">Markdown</option><option value="json">JSON</option></select></div>
@@ -276,9 +276,35 @@ clearBtn.addEventListener("click",()=>{ files=[]; activeFile=null; renderFiles()
 async function ensureWasm(){ if(wasmReady)return; wasmLoading=true;
   setStatus('<span class="spinner"></span>Loading WASM engine (~22 MB)…');
   try{ await init(); wasmReady=true; } finally{ wasmLoading=false; } }
+const OCRIA_BASE="https://huggingface.co/llamaindex/OCRia-nano-1/resolve/main/";
+const OCRIA_FILES=["det.onnx","det.meta.json","router.onnx","rec_latin.onnx","rec_latin.charset.json"];
+const OCRIA_CACHE="liteparse-ocria-v1";
+
+async function fetchModelBytes(file){
+  const url=OCRIA_BASE+file;
+  try{
+    const cache=await caches.open(OCRIA_CACHE);
+    const hit=await cache.match(url);
+    if(hit) return new Uint8Array(await hit.arrayBuffer());
+  }catch(e){ /* Cache API unavailable — fall through to network */ }
+  const res=await fetch(url);
+  if(!res.ok) throw new Error("HTTP "+res.status+" for "+file);
+  const buf=await res.arrayBuffer();
+  const bytes=new Uint8Array(buf);
+  try{ const cache=await caches.open(OCRIA_CACHE); await cache.put(url,new Response(bytes.slice())); }catch(e){}
+  return bytes;
+}
+
 async function ensureOcria(){ if(ocria)return ocria;
-  setStatus('<span class="spinner"></span>Downloading OCRia-nano-1 models…');
-  ocria=await OcriaNano.fromUrl(); return ocria; }
+  setStatus('<span class="spinner"></span>Loading OCRia-nano-1 models…');
+  try{
+    const [det, detMeta, router, recOnnx, recChar]=await Promise.all(OCRIA_FILES.map(fetchModelBytes));
+    ocria=OcriaNano.load({ det, detMeta, router, recLatin:{ onnx:recOnnx, charset:recChar } });
+  }catch(e){
+    console.warn("Cached OCRia load failed, falling back to fromUrl:", e);
+    ocria=await OcriaNano.fromUrl();
+  }
+  return ocria; }
 async function ensurePdfjs(){ if(pdfjs)return pdfjs;
   pdfjs=await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs";
