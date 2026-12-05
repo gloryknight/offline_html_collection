@@ -557,7 +557,7 @@
   function renderRecordings() {
     const list = $('recordingsList');
     if (recordings.length === 0) {
-      list.innerHTML = '<div class="empty-state" id="emptyState">No recordings yet. Hit start to begin!</div>';
+      list.innerHTML = '<div class="empty-state">No recordings yet. Hit start to begin!</div>';
       return;
     }
     list.innerHTML = recordings.map(r => {

@@ -1,305 +1,395 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ZenFocus | Minimalist Pomodoro</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            transition: background-color 1s ease;
-        }
-        .progress-ring__circle {
-            transition: stroke-dashoffset 0.35s;
-            transform: rotate(-90deg);
-            transform-origin: 50% 50%;
-        }
-        .glass {
-            background: rgba(255, 255, 255, 0.03);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-        }
-        .timer-text {
-            font-variant-numeric: tabular-nums;
-        }
-        input[type="number"]::-webkit-inner-spin-button,
-        input[type="number"]::-webkit-outer-spin-button {
-            -webkit-appearance: none;
-            margin: 0;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Focus — Pomodoro</title>
+<style>
+:root{
+  --bg:#0b0e14; --panel:#141926; --panel2:#1b2233; --text:#e8ecf4; --muted:#8b93a7;
+  --accent:#6c8cff; --accent-soft:rgba(108,140,255,.15); --ring-track:#232b3e;
+  --radius:18px; --shadow:0 20px 60px rgba(0,0,0,.5);
+}
+[data-theme="forest"]{--accent:#4ade80;--accent-soft:rgba(74,222,128,.14);--ring-track:#1c2b22}
+[data-theme="ember"]{--accent:#fb923c;--accent-soft:rgba(251,146,60,.14);--ring-track:#2e2318}
+[data-theme="rose"]{--accent:#fb7185;--accent-soft:rgba(251,113,133,.14);--ring-track:#2e1a20}
+[data-theme="ice"]{--accent:#38bdf8;--accent-soft:rgba(56,189,248,.14);--ring-track:#16283a}
+[data-theme="gold"]{--accent:#facc15;--accent-soft:rgba(250,204,21,.13);--ring-track:#2c2716}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:radial-gradient(1200px 800px at 50% -10%,#161d2e 0%,var(--bg) 60%);
+  color:var(--text);display:flex;align-items:center;justify-content:center;
+  min-height:100dvh;overflow-x:hidden;
+}
+.app{width:min(560px,94vw);padding:24px 0 40px;display:flex;flex-direction:column;gap:20px}
+header{display:flex;align-items:center;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.04em}
+.logo .dot{width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 16px var(--accent)}
+.icon-btn{background:var(--panel);border:1px solid #ffffff12;color:var(--muted);width:40px;height:40px;
+  border-radius:12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:.2s;font-size:17px}
+.icon-btn:hover{color:var(--text);border-color:var(--accent);transform:translateY(-1px)}
+.modes{display:flex;gap:8px;background:var(--panel);padding:6px;border-radius:14px}
+.modes button{flex:1;padding:10px;border:0;border-radius:10px;background:transparent;color:var(--muted);
+  font-size:13px;font-weight:600;cursor:pointer;transition:.2s}
+.modes button.active{background:var(--accent-soft);color:var(--accent)}
+.timer-card{background:var(--panel);border:1px solid #ffffff10;border-radius:var(--radius);box-shadow:var(--shadow);
+  padding:32px;display:flex;flex-direction:column;align-items:center;gap:22px}
+.ring-wrap{position:relative;width:min(300px,72vw);aspect-ratio:1}
+.ring-wrap svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring-track{stroke:var(--ring-track)}
+.ring-prog{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .5s linear,stroke .4s}
+.ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+#time{font-size:clamp(44px,14vw,64px);font-weight:200;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+#phase{font-size:11px;letter-spacing:.35em;text-transform:uppercase;color:var(--muted)}
+#dots{display:flex;gap:6px}
+#dots span{width:8px;height:8px;border-radius:50%;background:var(--ring-track);transition:.3s}
+#dots span.done{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.controls{display:flex;align-items:center;gap:16px}
+.ctl{width:48px;height:48px;border-radius:50%;border:1px solid #ffffff15;background:var(--panel2);
+  color:var(--muted);font-size:18px;cursor:pointer;transition:.2s}
+.ctl:hover{color:var(--text);transform:scale(1.06)}
+.ctl.main{width:72px;height:72px;background:var(--accent);color:#0b0e14;border:0;font-size:24px;
+  box-shadow:0 8px 30px var(--accent-soft),0 0 0 6px var(--accent-soft)}
+.ctl.main:hover{transform:scale(1.08)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%}
+.stat{background:var(--panel2);border-radius:12px;padding:12px;text-align:center}
+.stat b{display:block;font-size:20px;font-weight:600}
+.stat small{color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.tasks{background:var(--panel);border:1px solid #ffffff10;border-radius:var(--radius);padding:20px}
+.tasks h3{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.task-input{display:flex;gap:8px;margin-bottom:10px}
+.task-input input{flex:1;background:var(--panel2);border:1px solid #ffffff12;border-radius:10px;
+  padding:11px 14px;color:var(--text);font-size:14px;outline:none}
+.task-input input:focus{border-color:var(--accent)}
+.task-input button{width:44px;border-radius:10px;border:0;background:var(--accent);color:#0b0e14;
+  font-size:20px;font-weight:700;cursor:pointer}
+#task-list{list-style:none;display:flex;flex-direction:column;gap:6px;max-height:180px;overflow-y:auto}
+#task-list li{display:flex;align-items:center;gap:10px;background:var(--panel2);border-radius:10px;
+  padding:10px 12px;font-size:14px;cursor:pointer;transition:.2s}
+#task-list li.done{opacity:.45;text-decoration:line-through}
+#task-list li .del{margin-left:auto;color:var(--muted);cursor:pointer;background:none;border:0;font-size:15px}
+#task-list li .del:hover{color:#fb7185}
+.hint{text-align:center;color:var(--muted);font-size:11px;letter-spacing:.05em}
+kbd{background:var(--panel2);border:1px solid #ffffff15;border-radius:5px;padding:1px 6px;font-size:10px}
+/* Settings modal — always fits viewport */
+.overlay{position:fixed;inset:0;background:rgba(5,7,12,.6);backdrop-filter:blur(6px);
+  display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:.25s;z-index:50;padding:16px}
+.overlay.open{opacity:1;pointer-events:auto}
+.sheet{background:var(--panel);border:1px solid #ffffff14;border-radius:var(--radius);box-shadow:var(--shadow);
+  width:min(480px,100%);max-height:min(86dvh,720px);display:flex;flex-direction:column;
+  transform:translateY(16px) scale(.98);transition:.25s}
+.overlay.open .sheet{transform:none}
+.sheet header{padding:18px 22px;border-bottom:1px solid #ffffff10;align-items:center}
+.sheet header h2{font-size:16px;font-weight:600}
+.sheet .body{padding:20px 22px;overflow-y:auto;display:flex;flex-direction:column;gap:20px}
+.field label{display:block;font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.dur-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.dur-row input{width:100%;background:var(--panel2);border:1px solid #ffffff12;border-radius:10px;
+  padding:10px 4px;text-align:center;color:var(--text);font-size:16px;outline:none}
+.dur-row input:focus{border-color:var(--accent)}
+.dur-row small{display:block;text-align:center;color:var(--muted);font-size:10px;margin-top:4px}
+.themes{display:flex;gap:10px;flex-wrap:wrap}
+.swatch{width:34px;height:34px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:.2s}
+.swatch.active{border-color:#fff;transform:scale(1.12)}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:4px 0}
+.toggle-row span{font-size:14px}
+.switch{position:relative;width:46px;height:26px;background:var(--ring-track);border-radius:20px;cursor:pointer;transition:.2s;border:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+.switch.on{background:var(--accent)}
+.switch.on::after{left:23px}
+.sheet footer{padding:16px 22px;border-top:1px solid #ffffff10;display:flex;gap:10px}
+.btn{flex:1;padding:12px;border-radius:12px;border:0;font-size:14px;font-weight:600;cursor:pointer;transition:.2s}
+.btn.primary{background:var(--accent);color:#0b0e14}
+.btn.ghost{background:var(--panel2);color:var(--muted)}
+.btn:hover{filter:brightness(1.1)}
+input[type=number]::-webkit-inner-spin-button{opacity:.4}
+@media (max-width:420px){.dur-row{grid-template-columns:repeat(2,1fr)}}
+</style>
 </head>
-<body class="bg-[#0f172a] text-slate-200 min-h-screen flex items-center justify-center p-4 overflow-hidden">
+<body data-theme="indigo">
+<div class="app">
+  <header>
+    <div class="logo"><span class="dot"></span>FOCUS</div>
+    <div style="display:flex;gap:8px">
+      <button class="icon-btn" id="btn-stats-reset" title="Reset today's stats">↺</button>
+      <button class="icon-btn" id="btn-settings" title="Settings (S)">⚙</button>
+    </div>
+  </header>
 
-    <!-- Background Ambient Glow -->
-    <div id="ambient-glow" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-indigo-500/10 rounded-full blur-[120px] transition-colors duration-1000"></div>
+  <div class="modes" id="modes">
+    <button data-mode="work" class="active">Focus</button>
+    <button data-mode="short">Short Break</button>
+    <button data-mode="long">Long Break</button>
+  </div>
 
-    <main class="relative z-10 w-full max-w-md">
-        <!-- Header -->
-        <div class="text-center mb-12 space-y-2">
-            <h1 id="mode-label" class="text-sm font-medium tracking-[0.3em] uppercase text-slate-400 transition-all duration-500">Focus Session</h1>
-            <div class="h-px w-12 bg-indigo-500/50 mx-auto"></div>
+  <div class="timer-card">
+    <div class="ring-wrap">
+      <svg viewBox="0 0 300 300">
+        <circle class="ring-track" cx="150" cy="150" r="138" fill="none" stroke-width="10"/>
+        <circle class="ring-prog" id="ring" cx="150" cy="150" r="138" fill="none" stroke-width="10"/>
+      </svg>
+      <div class="ring-center">
+        <div id="time">25:00</div>
+        <div id="phase">Focus</div>
+        <div id="dots"><span></span><span></span><span></span><span></span></div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="ctl" id="btn-reset" title="Reset (R)">⟲</button>
+      <button class="ctl main" id="btn-toggle" title="Start / Pause (Space)">▶</button>
+      <button class="ctl" id="btn-skip" title="Skip (N)">⏭</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="st-done">0</b><small>Sessions</small></div>
+      <div class="stat"><b id="st-min">0</b><small>Minutes</small></div>
+      <div class="stat"><b id="st-streak">0</b><small>Streak</small></div>
+    </div>
+  </div>
+
+  <div class="tasks">
+    <h3>Tasks</h3>
+    <div class="task-input">
+      <input id="task-text" placeholder="What are you working on?" maxlength="80">
+      <button id="task-add" title="Add">+</button>
+    </div>
+    <ul id="task-list"></ul>
+  </div>
+
+  <p class="hint"><kbd>Space</kbd> start/pause · <kbd>R</kbd> reset · <kbd>N</kbd> skip · <kbd>S</kbd> settings</p>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="sheet" role="dialog" aria-label="Settings">
+    <header>
+      <h2>Settings</h2>
+      <button class="icon-btn" id="btn-close" style="margin-left:auto">✕</button>
+    </header>
+    <div class="body">
+      <div class="field">
+        <label>Durations (minutes)</label>
+        <div class="dur-row">
+          <div><input type="number" id="in-work" min="1" max="120" value="25"><small>Focus</small></div>
+          <div><input type="number" id="in-short" min="1" max="60" value="5"><small>Short</small></div>
+          <div><input type="number" id="in-long" min="1" max="60" value="15"><small>Long</small></div>
+          <div><input type="number" id="in-cycles" min="2" max="8" value="4"><small>Cycles</small></div>
         </div>
-
-        <!-- Timer Display Area -->
-        <div class="relative flex items-center justify-center mb-12">
-            <!-- Progress Ring SVG -->
-            <svg class="w-72 h-72 md:w-80 md:h-80">
-                <circle class="text-slate-800/50" stroke-width="4" stroke="currentColor" fill="transparent" r="140" cx="50%" cy="50%"/>
-                <circle id="progress-ring" class="progress-ring__circle text-indigo-500" stroke-width="4" stroke-linecap="round" stroke="currentColor" fill="transparent" r="140" cx="50%" cy="50%"/>
-            </svg>
-
-            <!-- Time Text -->
-            <div class="absolute inset-0 flex flex-col items-center justify-center">
-                <span id="timer-display" class="timer-text text-7xl md:text-8xl font-light tracking-tighter">25:00</span>
-            </div>
+      </div>
+      <div class="field">
+        <label>Accent theme</label>
+        <div class="themes" id="themes">
+          <div class="swatch active" data-theme="indigo" style="background:#6c8cff"></div>
+          <div class="swatch" data-theme="forest" style="background:#4ade80"></div>
+          <div class="swatch" data-theme="ember"  style="background:#fb923c"></div>
+          <div class="swatch" data-theme="rose"   style="background:#fb7185"></div>
+          <div class="swatch" data-theme="ice"    style="background:#38bdf8"></div>
+          <div class="swatch" data-theme="gold"   style="background:#facc15"></div>
         </div>
+      </div>
+      <div class="field">
+        <label>Preferences</label>
+        <div class="toggle-row"><span>Chime sound</span><button class="switch on" id="sw-sound"></button></div>
+        <div class="toggle-row"><span>Auto-start next phase</span><button class="switch" id="sw-auto"></button></div>
+        <div class="toggle-row"><span>Tick sound</span><button class="switch" id="sw-tick"></button></div>
+        <div class="toggle-row"><span>Desktop notifications</span><button class="switch" id="sw-notif"></button></div>
+      </div>
+    </div>
+    <footer>
+      <button class="btn ghost" id="btn-defaults">Restore defaults</button>
+      <button class="btn primary" id="btn-save">Save</button>
+    </footer>
+  </div>
+</div>
 
-        <!-- Controls -->
-        <div class="flex items-center justify-center gap-8 mb-16">
-            <button id="reset-btn" class="p-3 text-slate-400 hover:text-white transition-colors duration-300" title="Reset">
-                <i data-lucide="rotate-ccw" class="w-6 h-6"></i>
-            </button>
-            
-            <button id="play-pause-btn" class="group relative flex items-center justify-center w-20 h-20 bg-white text-slate-900 rounded-full hover:scale-105 active:scale-95 transition-all duration-300 shadow-[0_0_30px_rgba(255,255,255,0.2)]">
-                <i id="play-icon" data-lucide="play" class="w-8 h-8 fill-current"></i>
-                <i id="pause-icon" data-lucide="pause" class="w-8 h-8 fill-current hidden"></i>
-            </button>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const CIRC=2*Math.PI*138;
+$("ring").style.strokeDasharray=CIRC;
 
-            <button id="skip-btn" class="p-3 text-slate-400 hover:text-white transition-colors duration-300" title="Skip Session">
-                <i data-lucide="skip-forward" class="w-6 h-6"></i>
-            </button>
-        </div>
+const DEFAULTS={work:25,short:5,long:15,cycles:4,theme:"indigo",sound:true,auto:false,tick:false,notif:false};
+let cfg={...DEFAULTS};
+let mode="work",running=false,endAt=0,remaining=cfg.work*60,cycle=0;
+let tasks=[];
+let stats=loadStats();
 
-        <!-- Settings Toggle -->
-        <div class="flex justify-center">
-            <button id="settings-toggle" class="text-xs text-slate-500 hover:text-slate-300 transition-colors flex items-center gap-2 uppercase tracking-widest">
-                <i data-lucide="settings" class="w-4 h-4"></i> Settings
-            </button>
-        </div>
+function loadStats(){
+  const today=new Date().toDateString();
+  try{
+    const s=JSON.parse(localStorage.getItem("pomo-stats")||"null");
+    if(s&&s.date===today)return s;
+  }catch(e){}
+  return{date:today,sessions:0,minutes:0,streak:0};
+}
+function saveStats(){localStorage.setItem("pomo-stats",JSON.stringify(stats))}
+function saveCfg(){localStorage.setItem("pomo-cfg",JSON.stringify(cfg))}
+function loadCfg(){
+  try{Object.assign(cfg,JSON.parse(localStorage.getItem("pomo-cfg")||"{}"))}catch(e){}
+  try{tasks=JSON.parse(localStorage.getItem("pomo-tasks")||"[]")}catch(e){tasks=[]}
+}
+function saveTasks(){localStorage.setItem("pomo-tasks",JSON.stringify(tasks))}
 
-        <!-- Settings Panel (Hidden by default) -->
-        <div id="settings-panel" class="fixed inset-x-0 bottom-[-100%] transition-all duration-500 ease-in-out glass p-8 rounded-t-[2rem] z-20">
-            <div class="max-w-md mx-auto space-y-8">
-                <div class="flex justify-between items-center">
-                    <h2 class="text-lg font-medium">Timer Settings</h2>
-                    <button id="close-settings" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-6 h-6"></i></button>
-                </div>
+const DUR={work:()=>cfg.work*60,short:()=>cfg.short*60,long:()=>cfg.long*60};
+const NAME={work:"Focus",short:"Short Break",long:"Long Break"};
 
-                <div class="grid grid-cols-3 gap-4">
-                    <div class="space-y-2">
-                        <label class="text-[10px] uppercase tracking-widest text-slate-500 font-semibold">Work</label>
-                        <input type="number" id="work-input" value="25" min="1" class="w-full bg-slate-800/50 border border-slate-700 rounded-lg p-3 text-center focus:outline-none focus:border-indigo-500 transition-colors">
-                    </div>
-                    <div class="space-y-2">
-                        <label class="text-[10px] uppercase tracking-widest text-slate-500 font-semibold">Short</label>
-                        <input type="number" id="short-input" value="5" min="1" class="w-full bg-slate-800/50 border border-slate-700 rounded-lg p-3 text-center focus:outline-none focus:border-indigo-500 transition-colors">
-                    </div>
-                    <div class="space-y-2">
-                        <label class="text-[10px] uppercase tracking-widest text-slate-500 font-semibold">Long</label>
-                        <input type="number" id="long-input" value="15" min="1" class="w-full bg-slate-800/50 border border-slate-700 rounded-lg p-3 text-center focus:outline-none focus:border-indigo-500 transition-colors">
-                    </div>
-                </div>
+function fmt(s){s=Math.max(0,Math.ceil(s));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
 
-                <div class="flex items-center justify-between pt-4">
-                    <span class="text-sm text-slate-400">Sound Notifications</span>
-                    <button id="sound-toggle" class="w-12 h-6 bg-indigo-600 rounded-full relative transition-colors duration-300">
-                        <div id="sound-knob" class="absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-transform duration-300"></div>
-                    </button>
-                </div>
+function render(){
+  const total=DUR[mode](),left=running?Math.max(0,(endAt-Date.now())/1000):remaining;
+  $("time").textContent=fmt(left);
+  $("phase").textContent=NAME[mode];
+  document.title=(running?fmt(left)+" — ":"")+NAME[mode]+" · Focus";
+  $("ring").style.strokeDashoffset=CIRC*(1-left/total);
+  $("btn-toggle").textContent=running?"❚❚":"▶";
+  document.querySelectorAll("#modes button").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));
+  [...$("dots").children].forEach((d,i)=>d.classList.toggle("done",i<cycle));
+  $("st-done").textContent=stats.sessions;
+  $("st-min").textContent=stats.minutes;
+  $("st-streak").textContent=stats.streak;
+}
 
-                <button id="apply-settings" class="w-full py-4 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-medium transition-all active:scale-[0.98]">Apply Changes</button>
-            </div>
-        </div>
-    </main>
+let ticker=null;
+function start(){
+  if(running)return;
+  running=true;endAt=Date.now()+remaining*1000;
+  ticker=setInterval(tick,250);render();
+}
+function pause(){
+  if(!running)return;
+  remaining=Math.max(0,(endAt-Date.now())/1000);
+  running=false;clearInterval(ticker);render();
+}
+function tick(){
+  const left=(endAt-Date.now())/1000;
+  if(cfg.tick&&Math.ceil(left)!==lastTick&&left<=10&&left>0){lastTick=Math.ceil(left);blip(880,.05,.03)}
+  if(left<=0){complete();return}
+  render();
+}
+let lastTick=99;
 
-    <!-- Audio Element -->
-    <audio id="notification-sound" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3"></audio>
+function complete(){
+  pause();
+  if(mode==="work"){
+    stats.sessions++;stats.minutes+=cfg.work;stats.streak++;saveStats();
+    cycle=(cycle+1)%cfg.cycles;
+    const next=cycle===0?"long":"short";
+    notify("Focus session done!","Time for a "+NAME[next].toLowerCase()+".");
+    chime();
+    setMode(next);
+  }else{
+    cycle=cycle===0?cfg.cycles-1:cycle-1;
+    notify("Break over","Ready to focus?");
+    chime();
+    setMode("work");
+  }
+  if(cfg.auto)start();
+}
+function setMode(m){mode=m;remaining=DUR[m]();lastTick=99;render()}
 
-    <script>
-        // Initialize Lucide icons
-        lucide.createIcons();
+function notify(title,body){
+  if(cfg.notif&&"Notification"in window&&Notification.permission==="granted"){
+    try{new Notification(title,{body})}catch(e){}
+  }
+}
 
-        // State Management
-        let timeLeft;
-        let timerId = null;
-        let currentMode = 'work'; // 'work', 'shortBreak', 'longBreak'
-        let isPaused = true;
-        let soundEnabled = true;
-        
-        const settings = {
-            work: 25,
-            shortBreak: 5,
-            longBreak: 15
-        };
+/* --- WebAudio chimes (no external files) --- */
+let actx=null;
+function ac(){actx=actx||new (window.AudioContext||window.webkitAudioContext)();return actx}
+function tone(f,t0,dur,vol){
+  const a=ac(),o=a.createOscillator(),g=a.createGain();
+  o.type="sine";o.frequency.value=f;
+  g.gain.setValueAtTime(0,a.currentTime+t0);
+  g.gain.linearRampToValueAtTime(vol,a.currentTime+t0+.02);
+  g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+t0+dur);
+  o.connect(g).connect(a.destination);
+  o.start(a.currentTime+t0);o.stop(a.currentTime+t0+dur+.1);
+}
+function chime(){if(!cfg.sound)return;try{tone(660,0,.5,.25);tone(880,.18,.5,.25);tone(1100,.36,.8,.2)}catch(e){}}
+function blip(f,dur,vol){if(!cfg.tick)return;try{tone(f,0,dur,vol)}catch(e){}}
 
-        // DOM Elements
-        const timerDisplay = document.getElementById('timer-display');
-        const progressRing = document.getElementById('progress-ring');
-        const modeLabel = document.getElementById('mode-label');
-        const playPauseBtn = document.getElementById('play-pause-btn');
-        const playIcon = document.getElementById('play-icon');
-        const pauseIcon = document.getElementById('pause-icon');
-        const resetBtn = document.getElementById('reset-btn');
-        const skipBtn = document.getElementById('skip-btn');
-        const settingsToggle = document.getElementById('settings-toggle');
-        const closeSettings = document.getElementById('close-settings');
-        const settingsPanel = document.getElementById('settings-panel');
-        const applySettingsBtn = document.getElementById('apply-settings');
-        const ambientGlow = document.getElementById('ambient-glow');
-        const notificationSound = document.getElementById('notification-sound');
+/* --- Tasks --- */
+function renderTasks(){
+  const ul=$("task-list");ul.innerHTML="";
+  tasks.forEach((t,i)=>{
+    const li=document.createElement("li");
+    li.className=t.done?"done":"";
+    const span=document.createElement("span");span.textContent=t.text;
+    span.style.cssText="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+    const del=document.createElement("button");del.className="del";del.textContent="✕";
+    del.onclick=e=>{e.stopPropagation();tasks.splice(i,1);saveTasks();renderTasks()};
+    li.append(span,del);
+    li.onclick=()=>{t.done=!t.done;saveTasks();renderTasks()};
+    ul.append(li);
+  });
+}
+function addTask(){
+  const v=$("task-text").value.trim();
+  if(!v)return;
+  tasks.push({text:v,done:false});
+  $("task-text").value="";saveTasks();renderTasks();
+}
 
-        // Progress Ring Setup
-        const radius = progressRing.r.baseVal.value;
-        const circumference = radius * 2 * Math.PI;
-        progressRing.style.strokeDasharray = `${circumference} ${circumference}`;
-        progressRing.style.strokeDashoffset = circumference;
+/* --- Settings UI --- */
+function openSettings(){
+  $("in-work").value=cfg.work;$("in-short").value=cfg.short;
+  $("in-long").value=cfg.long;$("in-cycles").value=cfg.cycles;
+  document.querySelectorAll("#themes .swatch").forEach(s=>s.classList.toggle("active",s.dataset.theme===cfg.theme));
+  $("sw-sound").classList.toggle("on",cfg.sound);
+  $("sw-auto").classList.toggle("on",cfg.auto);
+  $("sw-tick").classList.toggle("on",cfg.tick);
+  $("sw-notif").classList.toggle("on",cfg.notif);
+  $("overlay").classList.add("open");
+}
+function closeSettings(){$("overlay").classList.remove("open")}
+function saveSettings(){
+  const num=(el,min,max,d)=>{const v=parseInt(el.value,10);return isNaN(v)?d:Math.min(max,Math.max(min,v))};
+  cfg.work=num($("in-work"),1,120,25);cfg.short=num($("in-short"),1,60,5);
+  cfg.long=num($("in-long"),1,60,15);cfg.cycles=num($("in-cycles"),2,8,4);
+  cfg.sound=$("sw-sound").classList.contains("on");
+  cfg.auto=$("sw-auto").classList.contains("on");
+  cfg.tick=$("sw-tick").classList.contains("on");
+  cfg.notif=$("sw-notif").classList.contains("on");
+  if(cfg.notif&&"Notification"in window&&Notification.permission!=="granted")Notification.requestPermission();
+  saveCfg();applyTheme();
+  if(!running)remaining=DUR[mode]();
+  closeSettings();render();
+}
+function applyTheme(){document.body.dataset.theme=cfg.theme}
 
-        // Initialization
-        function init() {
-            timeLeft = settings.work * 60;
-            updateDisplay();
-            updateProgress(0);
-        }
+/* --- Events --- */
+$("btn-toggle").onclick=()=>{ac();running?pause():start()};
+$("btn-reset").onclick=()=>{pause();remaining=DUR[mode]();render()};
+$("btn-skip").onclick=()=>{pause();setMode(mode==="work"?"short":"work")};
+$("btn-settings").onclick=openSettings;
+$("btn-close").onclick=closeSettings;
+$("btn-save").onclick=saveSettings;
+$("btn-defaults").onclick=()=>{cfg={...DEFAULTS};saveCfg();applyTheme();openSettings();if(!running)remaining=DUR[mode]();render()};
+$("overlay").onclick=e=>{if(e.target===$("overlay"))closeSettings()};
+$("btn-stats-reset").onclick=()=>{stats={date:new Date().toDateString(),sessions:0,minutes:0,streak:0};saveStats();render()};
+$("modes").onclick=e=>{const b=e.target.closest("button");if(b){pause();setMode(b.dataset.mode)}};
+$("task-add").onclick=addTask;
+$("task-text").addEventListener("keydown",e=>{if(e.key==="Enter")addTask()});
+document.querySelectorAll("#themes .swatch").forEach(s=>s.onclick=()=>{cfg.theme=s.dataset.theme;saveCfg();applyTheme()});
+[["sw-sound","sound"],["sw-auto","auto"],["sw-tick","tick"],["sw-notif","notif"]].forEach(([id,key])=>{
+  $(id).onclick=()=>$(id).classList.toggle("on");
+});
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.code==="Space"){e.preventDefault();$("btn-toggle").click()}
+  else if(e.key==="r"||e.key==="R")$("btn-reset").click();
+  else if(e.key==="n"||e.key==="N")$("btn-skip").click();
+  else if(e.key==="s"||e.key==="S")$("overlay").classList.contains("open")?closeSettings():openSettings();
+  else if(e.key==="Escape")closeSettings();
+});
 
-        // Timer Logic
-        function updateDisplay() {
-            const minutes = Math.floor(timeLeft / 60);
-            const seconds = timeLeft % 60;
-            const formattedTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-            timerDisplay.textContent = formattedTime;
-            document.title = `${formattedTime} - ZenFocus`;
-        }
-
-        function updateProgress(percent) {
-            const offset = circumference - (percent / 100 * circumference);
-            progressRing.style.strokeDashoffset = offset;
-        }
-
-        function toggleTimer() {
-            if (isPaused) {
-                startTimer();
-            } else {
-                pauseTimer();
-            }
-        }
-
-        function startTimer() {
-            isPaused = false;
-            playIcon.classList.add('hidden');
-            pauseIcon.classList.remove('hidden');
-            
-            timerId = setInterval(() => {
-                timeLeft--;
-                updateDisplay();
-                
-                const totalTime = settings[currentMode] * 60;
-                const elapsed = totalTime - timeLeft;
-                const percent = (elapsed / totalTime) * 100;
-                updateProgress(percent);
-
-                if (timeLeft <= 0) {
-                    clearInterval(timerId);
-                    handleTimerEnd();
-                }
-            }, 1000);
-        }
-
-        function pauseTimer() {
-            isPaused = true;
-            clearInterval(timerId);
-            playIcon.classList.remove('hidden');
-            pauseIcon.classList.add('hidden');
-        }
-
-        function resetTimer() {
-            pauseTimer();
-            timeLeft = settings[currentMode] * 60;
-            updateDisplay();
-            updateProgress(0);
-        }
-
-        function handleTimerEnd() {
-            if (soundEnabled) notificationSound.play();
-            
-            // Simple cycle: Work -> Short Break -> Work...
-            if (currentMode === 'work') {
-                switchMode('shortBreak');
-            } else {
-                switchMode('work');
-            }
-            startTimer();
-        }
-
-        function switchMode(mode) {
-            currentMode = mode;
-            timeLeft = settings[mode] * 60;
-            
-            // Update UI based on mode
-            if (mode === 'work') {
-                modeLabel.textContent = "Focus Session";
-                modeLabel.classList.replace('text-emerald-400', 'text-slate-400');
-                progressRing.classList.replace('text-emerald-500', 'text-indigo-500');
-                ambientGlow.className = "fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-indigo-500/10 rounded-full blur-[120px] transition-colors duration-1000";
-            } else if (mode === 'shortBreak') {
-                modeLabel.textContent = "Short Break";
-                modeLabel.classList.replace('text-slate-400', 'text-emerald-400');
-                progressRing.classList.replace('text-indigo-500', 'text-emerald-500');
-                ambientGlow.className = "fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-emerald-500/10 rounded-full blur-[120px] transition-colors duration-1000";
-            } else {
-                modeLabel.textContent = "Long Break";
-                modeLabel.classList.replace('text-slate-400', 'text-sky-400');
-                progressRing.classList.replace('text-indigo-500', 'text-sky-500');
-                ambientGlow.className = "fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-sky-500/10 rounded-full blur-[120px] transition-colors duration-1000";
-            }
-
-            updateDisplay();
-            updateProgress(0);
-        }
-
-        // Event Listeners
-        playPauseBtn.addEventListener('click', toggleTimer);
-        resetBtn.addEventListener('click', resetTimer);
-        skipBtn.addEventListener('click', () => {
-            if (currentMode === 'work') switchMode('shortBreak');
-            else switchMode('work');
-            resetTimer();
-        });
-
-        // Settings Panel Logic
-        settingsToggle.addEventListener('click', () => settingsPanel.classList.remove('bottom-[-100%]'));
-        closeSettings.addEventListener('click', () => settingsPanel.classList.add('bottom-[-100%]'));
-        
-        applySettingsBtn.addEventListener('click', () => {
-            settings.work = parseInt(document.getElementById('work-input').value);
-            settings.shortBreak = parseInt(document.getElementById('short-input').value);
-            settings.longBreak = parseInt(document.getElementById('long-input').value);
-            
-            resetTimer();
-            settingsPanel.classList.add('bottom-[-100%]');
-        });
-
-        // Sound Toggle Logic
-        const soundToggleBtn = document.getElementById('sound-toggle');
-        const soundKnob = document.getElementById('sound-knob');
-        soundToggleBtn.addEventListener('click', () => {
-            soundEnabled = !soundEnabled;
-            if (soundEnabled) {
-                soundToggleBtn.classList.replace('bg-slate-700', 'bg-indigo-600');
-                soundKnob.classList.replace('translate-x-6', 'translate-x-0');
-            } else {
-                soundToggleBtn.classList.replace('bg-indigo-600', 'bg-slate-700');
-                soundKnob.classList.replace('translate-x-0', 'translate-x-6');
-            }
-        });
-
-        // Start App
-        init();
-    </script>
+/* --- Init --- */
+loadCfg();applyTheme();
+remaining=DUR[mode]();
+renderTasks();render();
+setInterval(()=>{if(!running&&document.hidden)render()},1000);
+})();
+</script>
 </body>
 </html>
